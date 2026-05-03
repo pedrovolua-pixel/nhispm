@@ -1,0 +1,8 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "/^/Users/pedrovolu/Documents/Oasis/\\.venv/bin/python -m py_compile backend/\\*\\.py$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}

@@ -5,6 +5,7 @@ import clsx from 'clsx'
 
 interface Props {
   onConnect: (creds: AzureCredentials) => void
+  onConnectWithCache?: (creds: AzureCredentials) => void
   onLoadDemo: () => void
   discovering: boolean
   status: DiscoveryStatus | null
@@ -51,7 +52,7 @@ function relativeTime(iso: string): string {
   return `${days}d ago`
 }
 
-export function AuthForm({ onConnect, onLoadDemo, discovering, status, discoveryCacheMeta, onLoadCached }: Props) {
+export function AuthForm({ onConnect, onConnectWithCache, onLoadDemo, discovering, status, discoveryCacheMeta, onLoadCached }: Props) {
   const [form, setForm] = useState<AzureCredentials>({
     tenant_id: '',
     subscription_id: '',
@@ -357,6 +358,21 @@ export function AuthForm({ onConnect, onLoadDemo, discovering, status, discovery
                 </>
               )}
             </button>
+
+            {/* Connect with cached data */}
+            {valid && !discovering && onConnectWithCache && discoveryCacheMeta?.[form.tenant_id] && (
+              <button
+                type="button"
+                onClick={() => onConnectWithCache(form)}
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 transition-all"
+              >
+                <Database size={15} />
+                Connect (use cached data)
+                <span className="ml-auto text-xs font-normal text-emerald-500/80">
+                  {discoveryCacheMeta[form.tenant_id].nhiCount} NHIs · {relativeTime(discoveryCacheMeta[form.tenant_id].discoveredAt)}
+                </span>
+              </button>
+            )}
           </form>
         </div>
 

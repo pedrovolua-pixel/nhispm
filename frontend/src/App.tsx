@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect, useRef } from 'react'
 import toast from 'react-hot-toast'
 import type { NHI, AzureCredentials, DiscoveryStatus, DiscoveryCacheEntry } from './types'
 import { MOCK_NHIS } from './data/mockData'
-import { startDiscovery, getDiscoveryStatus, getDiscoveryResults } from './services/api'
+import { connectTenant, startDiscovery, getDiscoveryStatus, getDiscoveryResults } from './services/api'
 import { Navbar } from './components/Navbar'
 import { AuthForm } from './components/AuthForm'
 import { Dashboard } from './components/Dashboard'
@@ -104,6 +104,24 @@ export default function App() {
     toast.success(`Loaded ${nhis.length} NHIs from previous discovery`)
   }, [])
 
+  const handleConnectWithCache = useCallback(async (credentials: AzureCredentials) => {
+    const cachedNHIs = loadCachedNHIs(credentials.tenant_id)
+    if (cachedNHIs.length === 0) {
+      toast.error('No cached data found for this tenant')
+      return
+    }
+    try {
+      const { session_id } = await connectTenant(credentials)
+      setCreds(credentials)
+      setSessionId(session_id)
+      setNHIs(cachedNHIs)
+      setTab('dashboard')
+      toast.success(`Connected — loaded ${cachedNHIs.length} NHIs from cache`)
+    } catch (err: unknown) {
+      toast.error(`Failed to connect: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }, [])
+
   const handleConnect = useCallback(async (credentials: AzureCredentials) => {
     currentTenantIdRef.current = credentials.tenant_id
     setCreds(credentials)
@@ -140,6 +158,7 @@ export default function App() {
         {tab === 'connect' && (
           <AuthForm
             onConnect={handleConnect}
+            onConnectWithCache={handleConnectWithCache}
             onLoadDemo={handleLoadDemo}
             discovering={discovering}
             status={discStatus}

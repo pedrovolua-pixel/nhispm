@@ -49,6 +49,23 @@ async def health():
     return {"status": "healthy", "timestamp": datetime.utcnow().isoformat()}
 
 
+# ── Connect (no discovery) ───────────────────────────────────────────────────
+
+@app.post("/api/connect", response_model=dict)
+async def connect_tenant(creds: AzureCredentials):
+    """Establish a session using cached data — no discovery is run."""
+    session_id = str(uuid.uuid4())
+    _creds_store[session_id] = creds
+    _status[session_id] = DiscoveryStatus(
+        session_id=session_id,
+        status="connected",
+        progress=100,
+        message="Connected — using cached data.",
+        completed_at=datetime.utcnow().isoformat(),
+    )
+    return {"session_id": session_id}
+
+
 # ── Discovery ────────────────────────────────────────────────────────────────
 
 @app.post("/api/discover", response_model=dict)

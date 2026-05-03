@@ -7,6 +7,7 @@ import {
   KeyRound, FileKey2, ShieldCheck, User, UserX, Calendar,
   RotateCcw, Clock, ChevronDown, ChevronUp, Network,
   Building2, ExternalLink, AlertCircle, CheckCircle, FlaskConical,
+  Lock,
 } from 'lucide-react'
 import clsx from 'clsx'
 import { format, parseISO } from 'date-fns'
@@ -63,6 +64,14 @@ export function NHICard({ nhi, sessionId, creds }: Props) {
   const [rotating, setRotating] = useState(false)
   const [rotationLogs, setRotationLogs] = useState<KeySimulationLog[]>([])
   const [showRotationLog, setShowRotationLog] = useState(false)
+  const [permExpanded, setPermExpanded] = useState(false)
+
+  const isSP = nhi.nhi_type === 'service_principal_secret' || nhi.nhi_type === 'service_principal_certificate'
+  const hasPermissions = isSP && (nhi.graph_permissions?.length ?? 0) > 0
+  const [permExpanded, setPermExpanded] = useState(false)
+
+  const isSP = nhi.nhi_type === 'service_principal_secret' || nhi.nhi_type === 'service_principal_certificate'
+  const hasPermissions = isSP && (nhi.graph_permissions?.length ?? 0) > 0
 
   const borderColor = {
     critical: 'border-l-red-500',
@@ -203,7 +212,51 @@ export function NHICard({ nhi, sessionId, creds }: Props) {
               </span>
             ))}
           </div>
-
+          {/* ── Graph Permissions (SP only, collapsible) ─────────────────── */}
+          {hasPermissions && (
+            <div className="border border-amber-200 rounded-lg bg-amber-50/50">
+              <button
+                onClick={() => setPermExpanded(v => !v)}
+                className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium text-amber-800 hover:bg-amber-100/60 transition-colors rounded-lg"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Lock size={11} className="text-amber-600" />
+                  Graph API Permissions
+                  <span className="ml-1 bg-amber-200 text-amber-800 rounded-full px-1.5 py-0.5 text-xs font-semibold">
+                    {nhi.graph_permissions!.length}
+                  </span>
+                </span>
+                {permExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+              </button>
+              {permExpanded && (
+                <div className="px-3 pb-3 pt-1 space-y-1">
+                  {nhi.graph_permissions!.map((p, i) => {
+                    const isWrite = p.value.toLowerCase().includes('write')
+                    return (
+                      <div key={i} className="flex items-center gap-2 text-xs bg-white border border-amber-100 rounded px-2 py-1.5">
+                        <span className="text-amber-500 font-mono">{p.permission_type === 'Application' ? '⚙' : '👤'}</span>
+                        <span className="font-mono text-slate-700 flex-1 truncate">{p.value}</span>
+                        <span className={clsx(
+                          'px-1.5 py-0.5 rounded text-xs font-medium flex-shrink-0',
+                          p.permission_type === 'Application'
+                            ? 'bg-violet-100 text-violet-700'
+                            : 'bg-blue-100 text-blue-700',
+                        )}>
+                          {p.permission_type}
+                        </span>
+                        <span className={clsx(
+                          'px-1.5 py-0.5 rounded text-xs font-medium flex-shrink-0',
+                          isWrite ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700',
+                        )}>
+                          {isWrite ? 'R/W' : 'Read'}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
           {/* ── Action buttons ───────────────────────────────────────────── */}
           <div className="flex gap-2 pt-1">
             <button

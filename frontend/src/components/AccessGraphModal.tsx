@@ -13,6 +13,50 @@ function safe(s: string) {
   return s.replace(/["\[\]{}|<>]/g, '').replace(/\n/g, ' ').slice(0, 60)
 }
 
+/**
+ * Maps MS Graph API permission values to the entity/object types they govern.
+ * Action is derived from whether the permission name contains "Write".
+ */
+const PERMISSION_ENTITIES: Record<string, string[]> = {
+  'Directory.Read.All':              ['Users', 'Groups', 'Devices', 'Contacts', 'Applications'],
+  'Directory.ReadWrite.All':         ['Users', 'Groups', 'Devices', 'Contacts', 'Applications'],
+  'User.Read.All':                   ['Users'],
+  'User.ReadWrite.All':              ['Users'],
+  'Group.Read.All':                  ['Groups'],
+  'Group.ReadWrite.All':             ['Groups'],
+  'Mail.Read':                       ['Mailboxes'],
+  'Mail.ReadWrite':                  ['Mailboxes'],
+  'Files.Read.All':                  ['OneDrive Files'],
+  'Files.ReadWrite.All':             ['OneDrive Files'],
+  'Sites.Read.All':                  ['SharePoint Sites'],
+  'Sites.ReadWrite.All':             ['SharePoint Sites'],
+  'Application.ReadWrite.All':       ['Applications', 'Service Principals'],
+  'RoleManagement.Read.All':         ['Directory Roles', 'Role Assignments'],
+  'RoleManagement.ReadWrite.Directory': ['Directory Roles', 'Role Assignments'],
+  'AuditLog.Read.All':               ['Audit Logs'],
+  'Reports.Read.All':                ['Usage Reports'],
+  'TeamSettings.Read.All':           ['Teams'],
+  'Calendars.Read':                  ['Calendars'],
+  'Calendars.ReadWrite':             ['Calendars'],
+}
+
+function iconForEntity(entity: string) {
+  if (entity.includes('User'))               return '👥'
+  if (entity.includes('Group'))              return '🏘'
+  if (entity.includes('Device'))             return '💻'
+  if (entity.includes('Mail'))               return '📧'
+  if (entity.includes('File') || entity.includes('OneDrive')) return '📄'
+  if (entity.includes('SharePoint'))         return '🌐'
+  if (entity.includes('Application') || entity.includes('Service Principal')) return '🔧'
+  if (entity.includes('Role'))               return '🛡'
+  if (entity.includes('Audit'))              return '📋'
+  if (entity.includes('Report'))             return '📊'
+  if (entity.includes('Team'))               return '💬'
+  if (entity.includes('Calendar'))           return '📅'
+  if (entity.includes('Contact'))            return '📒'
+  return '📌'
+}
+
 function buildAccessGraph(nhi: NHI): string {
   const lines: string[] = ['graph LR']
 
@@ -21,6 +65,8 @@ function buildAccessGraph(nhi: NHI): string {
   lines.push('  classDef nhiCls  fill:#ede9fe,stroke:#8b5cf6,color:#6d28d9,rx:6')
   lines.push('  classDef resCls  fill:#d1fae5,stroke:#10b981,color:#065f46,rx:6')
   lines.push('  classDef noOwner fill:#fee2e2,stroke:#ef4444,color:#7f1d1d,rx:6')
+  lines.push('  classDef permCls fill:#fef3c7,stroke:#f59e0b,color:#92400e,rx:6')
+  lines.push('  classDef entCls  fill:#e0f2fe,stroke:#0ea5e9,color:#0c4a6e,rx:6')
   lines.push('')
 
   const nhiId = 'NHI0'
@@ -44,7 +90,7 @@ function buildAccessGraph(nhi: NHI): string {
     lines.push(`  NOOWNER -.->|"unowned"| ${nhiId}`)
   }
 
-  // NHI → Resources
+  // NHI → Azure Resources (RBAC)
   if (nhi.resource_access.length > 0) {
     nhi.resource_access.slice(0, 6).forEach((ra, i) => {
       const rid = `R${i}`
@@ -53,9 +99,37 @@ function buildAccessGraph(nhi: NHI): string {
       lines.push(`  ${rid}["${label}"]:::resCls`)
       lines.push(`  ${nhiId} -->|"${safe(ra.role_definition)}"| ${rid}`)
     })
-  } else {
+  } else if (!(nhi.graph_permissions && nhi.graph_permissions.length > 0)) {
     lines.push(`  NORES["📭 No Resources Mapped"]`)
     lines.push(`  ${nhiId} -.-> NORES`)
+  }
+
+  // NHI → Graph Permissions → Entity types (Service Principals only)
+  const isSP = nhi.nhi_type === 'service_principal_secret' || nhi.nhi_type === 'service_principal_certificate'
+  if (isSP && nhi.graph_permissions && nhi.graph_permissions.length > 0) {
+    // Deduplicate entity nodes across permissions
+    const entityToId = new Map<string, string>()
+
+    nhi.graph_permissions.slice(0, 8).forEach((perm, i) => {
+      const permId = `P${i}`
+      const typeIcon = perm.permission_type === 'Application' ? '⚙' : '👤'
+      lines.push(`  ${permId}["${typeIcon} ${safe(perm.value)}\\n${perm.permission_type}"]:::permCls`)
+      lines.push(`  ${nhiId} -->|"Graph API"| ${permId}`)
+
+      const entities = PERMISSION_ENTITIES[perm.value] ?? []
+      const isWrite = perm.value.toLowerCase().includes('write') || perm.value.toLowerCase().includes('readwrite')
+      const action = isWrite ? 'Read / Write' : 'Read'
+
+      entities.forEach(entity => {
+        if (!entityToId.has(entity)) {
+          const eid = `E${entityToId.size}`
+          entityToId.set(entity, eid)
+          const eIcon = iconForEntity(entity)
+          lines.push(`  ${eid}["${eIcon} ${safe(entity)}"]:::entCls`)
+        }
+        lines.push(`  ${permId} -->|"${action}"| ${entityToId.get(entity)!}`)
+      })
+    })
   }
 
   return lines.join('\n')
@@ -121,6 +195,14 @@ export function AccessGraphModal({ nhi, open, onClose }: Props) {
             <span className="flex items-center gap-1.5">
               <span className="w-3 h-3 rounded bg-emerald-100 border border-emerald-400" />
               Azure Resource
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded bg-amber-100 border border-amber-400" />
+              Graph Permission
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded bg-sky-100 border border-sky-400" />
+              Entity Type
             </span>
           </div>
 

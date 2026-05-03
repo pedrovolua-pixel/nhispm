@@ -20,6 +20,11 @@ export interface ResourceAccess {
   role_definition: string
 }
 
+export interface GraphPermission {
+  value: string                          // e.g. "Directory.Read.All"
+  permission_type: 'Application' | 'Delegated'
+}
+
 export interface UserAccess {
   user_id: string
   user_name: string
@@ -64,6 +69,7 @@ export interface NHI {
   resource_access: ResourceAccess[]
   user_access: UserAccess[]
   recommended_owners: RecommendedOwner[]
+  graph_permissions?: GraphPermission[]
 
   enabled: boolean
   tags: Record<string, string>

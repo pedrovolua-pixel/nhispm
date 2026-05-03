@@ -16,6 +16,10 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 
 // ── Discovery ────────────────────────────────────────────────────────────────
 
+export function connectTenant(creds: AzureCredentials): Promise<{ session_id: string }> {
+  return request('/connect', { method: 'POST', body: JSON.stringify(creds) })
+}
+
 export function startDiscovery(creds: AzureCredentials): Promise<{ session_id: string }> {
   return request('/discover', { method: 'POST', body: JSON.stringify(creds) })
 }

@@ -62,7 +62,7 @@ export function BulkRotationPanel({ nhis, sessionId, creds }: Props) {
 
     // Fire API call in parallel (best-effort)
     if (sessionId && creds) {
-      bulkRotate(sessionId, [...selected], creds, dryRun)
+      bulkRotate(sessionId, [...selected], creds, dryRun, selectedNHIs)
         .then(res => toast.success(res.message))
         .catch(err => toast.error(String(err)))
     }

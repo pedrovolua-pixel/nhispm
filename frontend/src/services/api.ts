@@ -38,10 +38,11 @@ export function rotateSingle(
   sessionId: string,
   nhiId: string,
   dryRun = false,
+  nhi?: import('../types').NHI,
 ): Promise<RotationResult> {
   return request(`/rotate/${sessionId}/${nhiId}`, {
     method: 'POST',
-    body: JSON.stringify({ dry_run: dryRun }),
+    body: JSON.stringify({ dry_run: dryRun, nhi }),
   })
 }
 
@@ -50,9 +51,10 @@ export function bulkRotate(
   nhiIds: string[],
   creds: AzureCredentials,
   dryRun = false,
+  nhis?: import('../types').NHI[],
 ): Promise<{ message: string }> {
   return request(`/bulk-rotate/${sessionId}`, {
     method: 'POST',
-    body: JSON.stringify({ nhi_ids: nhiIds, credentials: creds, dry_run: dryRun }),
+    body: JSON.stringify({ nhi_ids: nhiIds, credentials: creds, dry_run: dryRun, nhis }),
   })
 }

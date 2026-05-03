@@ -68,10 +68,6 @@ export function NHICard({ nhi, sessionId, creds }: Props) {
 
   const isSP = nhi.nhi_type === 'service_principal_secret' || nhi.nhi_type === 'service_principal_certificate'
   const hasPermissions = isSP && (nhi.graph_permissions?.length ?? 0) > 0
-  const [permExpanded, setPermExpanded] = useState(false)
-
-  const isSP = nhi.nhi_type === 'service_principal_secret' || nhi.nhi_type === 'service_principal_certificate'
-  const hasPermissions = isSP && (nhi.graph_permissions?.length ?? 0) > 0
 
   const borderColor = {
     critical: 'border-l-red-500',
@@ -96,7 +92,7 @@ export function NHICard({ nhi, sessionId, creds }: Props) {
     startLogAnimation(dryRun)
     if (!dryRun && sessionId) {
       try {
-        const result = await rotateSingle(sessionId, nhi.id, false)
+        const result = await rotateSingle(sessionId, nhi.id, false, nhi)
         if (result.success) toast.success(result.message)
         else toast.error(result.message)
       } catch (err) {

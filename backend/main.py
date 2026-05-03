@@ -141,10 +141,20 @@ async def rotate_single(
     body: { dry_run: bool }
     Uses the credentials stored when discovery was started.
     """
-    if session_id not in _cache:
+    if session_id not in _status:
         raise HTTPException(status_code=404, detail="Session not found")
 
-    nhi = next((n for n in _cache[session_id] if n.id == nhi_id), None)
+    # Discovery flow: NHI is in cache. Connect-with-cache flow: NHI comes from request body.
+    nhi: NHI | None = None
+    if session_id in _cache:
+        nhi = next((n for n in _cache[session_id] if n.id == nhi_id), None)
+    if nhi is None:
+        nhi_data = body.get("nhi")
+        if nhi_data:
+            try:
+                nhi = NHI(**nhi_data)
+            except Exception:
+                pass
     if nhi is None:
         raise HTTPException(status_code=404, detail="NHI not found")
 
@@ -162,10 +172,18 @@ async def bulk_rotate(
     req: RotationRequest,
     background_tasks: BackgroundTasks,
 ):
-    if session_id not in _cache:
+    if session_id not in _status:
         raise HTTPException(status_code=404, detail="Session not found")
 
-    nhis_to_rotate = [n for n in _cache[session_id] if n.id in req.nhi_ids]
+    if session_id in _cache:
+        nhis_to_rotate = [n for n in _cache[session_id] if n.id in req.nhi_ids]
+    elif req.nhis:
+        try:
+            nhis_to_rotate = [NHI(**n) for n in req.nhis if n.get("id") in req.nhi_ids]
+        except Exception:
+            nhis_to_rotate = []
+    else:
+        nhis_to_rotate = []
     if not nhis_to_rotate:
         raise HTTPException(status_code=400, detail="No matching NHIs")
 

@@ -100,6 +100,7 @@ class RotationRequest(BaseModel):
     nhi_ids: List[str]
     credentials: AzureCredentials
     dry_run: bool = False
+    nhis: Optional[List[Any]] = None  # supplied by frontend when NHIs are not in backend cache
 
 
 class DiscoveryStatus(BaseModel):

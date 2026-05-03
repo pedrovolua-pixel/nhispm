@@ -6,7 +6,7 @@ credentials (client secrets, certificates).
 
 ---
 
-## Quick Start
+## Quick Start 
 
 ### Backend (Python 3.9 +)
 
